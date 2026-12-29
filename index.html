@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>คาราโอเกะ</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="คาราโอเกะ">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600&family=Mitr:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#22090f;--panel:#33101a;--line:#5a2230;--ink:#fff4ea;--dim:#d9afa9;--red:#d3273f;--gold:#ffd21f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Anuphan,"Leelawadee UI",Tahoma,sans-serif}
+button,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--gold)}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--red);border-color:var(--red);font-weight:600}
+input{background:#1a060b;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px}
+input[type=range],input[type=checkbox]{accent-color:var(--gold);padding:0;min-height:24px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+a{color:var(--gold)}
+h2{font:500 19px/1.2 Mitr,Anuphan,sans-serif;margin:0}
+.app{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);height:100vh;height:100dvh}
+.left,.right{display:flex;flex-direction:column;min-height:0}
+.right{border-left:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1 1 0}
+
+#stage{background:#000;display:flex;flex-direction:column;flex:none}
+#screen{position:relative;aspect-ratio:16/9;max-height:43vh;width:100%;overflow:hidden}
+.deck{position:absolute;inset:0;opacity:0;pointer-events:none}
+.deck.on{pointer-events:auto}
+.deck iframe{width:100%;height:100%;border:0;display:block}
+#idle{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px;background:radial-gradient(ellipse at 50% 120%,#a51c33,#3a0a16 70%);z-index:3;padding:16px}
+#idle b{font:500 30px/1.2 Mitr,Anuphan,sans-serif}
+#idle button{justify-self:center;min-height:52px;padding:0 28px;font-size:18px}
+#nextbar{display:none;padding:10px 20px;font-size:22px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage:fullscreen{width:100vw;height:100vh}
+#stage:fullscreen #screen{flex:1;max-height:none;aspect-ratio:auto}
+#stage:fullscreen #nextbar{display:block;min-height:52px}
+
+/* iPad: full screen by layout, since its own full screen closes on a swipe */
+#stage.fs{position:fixed;inset:0;z-index:8}
+#stage.fs #screen{flex:1;max-height:none;aspect-ratio:auto}
+#stage.fs #nextbar{display:block}
+#fsbar{display:none;gap:8px;padding:0 20px 12px}
+#stage.fs #fsbar{display:flex}
+.ios .noios{display:none!important}
+#now{padding:10px 16px 12px;border-bottom:1px solid var(--line);display:grid;gap:8px;flex:none}
+#title{font:500 21px/1.35 Mitr,Anuphan,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ background:linear-gradient(90deg,var(--gold) var(--p,0%),var(--ink) var(--p,0%));-webkit-background-clip:text;background-clip:text;color:transparent}
+#time{font-variant-numeric:tabular-nums;color:var(--dim)}
+#seek{width:100%;display:block}
+#vol{width:80px}
+#now button{padding:0 9px}
+
+.head{padding:12px 16px 8px;flex:none}
+ol,ul{list-style:none;margin:0;padding:0 8px 16px}
+.scroll{overflow-y:auto;flex:1;min-height:0}
+#queue li,#results li{display:grid;gap:10px;align-items:center;padding:7px 8px;border-radius:8px}
+#queue li{grid-template-columns:26px 72px 1fr auto;cursor:grab;border-top:2px solid transparent}
+#queue li:first-child{background:var(--panel)}
+#queue li.over{border-top-color:var(--gold)}
+#queue li.drag{opacity:.4}
+#queue li.bad .t{text-decoration:line-through}
+#results li{grid-template-columns:128px 1fr auto}
+#results li:hover{background:var(--panel)}
+img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:5px;background:#000;display:block}
+.n{color:var(--gold);font:500 18px Mitr,sans-serif;text-align:center}
+.t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35}
+.s{color:var(--dim);font-size:14px}
+.acts{display:flex;gap:5px}
+.acts button,.st button{min-height:36px;min-width:36px;padding:0 8px}
+.st{display:flex;gap:5px;align-items:center;margin-top:3px;font-size:14px;color:var(--dim)}
+.st button{min-height:28px;min-width:32px}
+.empty{padding:10px 16px;color:var(--dim);max-width:60ch}
+.tab[aria-selected=true]{background:var(--gold);color:#22090f;border-color:var(--gold);font-weight:600}
+#setup{margin:0 16px 12px;padding:14px 16px;background:var(--panel);border-radius:10px;flex:none;max-height:70vh;overflow-y:auto}
+#setup ol{list-style:decimal;padding:0 0 0 22px;margin:8px 0}
+#setup li{margin:4px 0}
+#opts label{display:flex;gap:6px;align-items:center;font-size:15px}
+#opts input[type=number]{width:66px;min-height:36px;padding:0 6px}
+#toast{position:fixed;right:16px;bottom:16px;background:var(--gold);color:#22090f;font-weight:600;padding:10px 18px;border-radius:8px;z-index:9;max-width:90vw}
+@media(max-width:900px){.app{display:block;height:auto}.scroll{overflow:visible}.right{border:0;border-top:1px solid var(--line)}#results li{grid-template-columns:96px 1fr}#results .acts{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="app">
+ <section class="left">
+  <div id="stage">
+   <div id="screen">
+    <div class="deck" id="deckA"><div id="pA"></div></div>
+    <div class="deck" id="deckB"><div id="pB"></div></div>
+    <div id="idle"><b id="idleText">ค้นหาเพลงแล้วเพิ่มเข้าคิว</b><button class="main" id="start" hidden>เริ่มเล่น</button></div>
+   </div>
+   <div id="nextbar"></div>
+   <div id="fsbar"><button id="fsNext" class="main">เพลงถัดไป</button><button id="fsOff">ออกจากเต็มจอ</button></div>
+  </div>
+  <div id="now">
+   <div class="row"><div id="title" class="grow">ยังไม่มีเพลงเล่นอยู่</div><span id="time"></span></div>
+   <input type="range" id="seek" min="0" max="1000" value="0" aria-label="ตำแหน่งเพลง" disabled>
+   <div class="row">
+    <button id="play" disabled>พัก</button>
+    <button id="next" class="main" disabled title="ปุ่มลัด N">เฟดไปเพลงถัดไป</button>
+    <button id="mark" disabled title="ครั้งต่อไปเพลงนี้จะเริ่มจากตรงนี้">จำจุดนี้เป็นจุดเริ่ม</button>
+    <button id="again" disabled>เริ่มเพลงใหม่</button>
+    <button id="full" title="ปุ่มลัด F">เต็มจอ</button>
+    <label class="row noios">เสียง <input type="range" id="vol" min="0" max="100"></label>
+   </div>
+  </div>
+  <div class="head row"><h2 class="grow">คิวเพลง <span id="count" class="s"></span></h2>
+   <button id="shuffle">สลับคิว</button><button id="clear">ล้างคิว</button></div>
+  <div class="scroll"><ol id="queue"></ol><p class="empty" id="qempty">ยังไม่มีเพลงในคิว ระหว่างเพลงกำลังเล่น ค้นหาเพลงอื่นแล้วกดเพิ่มไว้ล่วงหน้าได้เลย</p></div>
+ </section>
+
+ <section class="right">
+  <form class="head row" id="form">
+   <input id="q" class="grow" placeholder="ชื่อเพลง ศิลปิน หรือวางลิงก์ YouTube" aria-label="ค้นหาเพลง" autocomplete="off">
+   <button class="main">ค้นหา</button>
+   <button type="button" id="gear">ตั้งค่า</button>
+  </form>
+  <div class="head row" style="padding-top:0">
+   <div class="row grow" role="tablist"><button class="tab" role="tab" id="tabR">ผลค้นหา</button><button class="tab" role="tab" id="tabF">เพลงที่เก็บไว้</button></div>
+   <label class="row s"><input type="checkbox" id="kara"> เติมคำว่า “คาราโอเกะ”</label>
+  </div>
+  <div id="setup" hidden>
+   <div id="opts" class="row" style="gap:10px 20px">
+    <label>ตัดต้นเพลง <input type="number" id="skip" min="0" max="120"> วิ</label>
+    <label>ตัดท้ายเพลง <input type="number" id="tail" min="0" max="120"> วิ</label>
+    <label class="noios">เฟดนาน <input type="number" id="fade" min="0" max="15"> วิ</label>
+   </div>
+   <h2 style="margin-top:16px">เปิดระบบค้นหา (ทำครั้งเดียว ฟรี)</h2>
+   <ol>
+    <li>เข้า <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a> แล้วสร้างโปรเจกต์ใหม่</li>
+    <li>เปิดหน้า <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> แล้วกด Enable</li>
+    <li>เปิดหน้า <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a> กด Create credentials เลือก API key</li>
+    <li>คัดลอกคีย์มาวางช่องนี้ แล้วกดบันทึก</li>
+   </ol>
+   <div class="row"><input id="key" type="password" class="grow" placeholder="API key" aria-label="API key" autocomplete="off"><button class="main" id="saveKey">บันทึก</button></div>
+   <p class="s" style="margin:8px 0 0">คีย์เก็บไว้ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ค้นหาได้ราว 100 ครั้งต่อวัน คำที่เคยค้นแล้วไม่นับซ้ำ ระหว่างที่ยังไม่มีคีย์ วางลิงก์ YouTube ในช่องค้นหาเพื่อเพิ่มเพลงได้</p>
+  </div>
+  <div class="scroll"><ul id="results"></ul><p class="empty" id="rempty"></p><div style="padding:0 16px 20px"><button id="more" hidden>แสดงผลเพิ่ม</button></div></div>
+ </section>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('kara.' + k)) ?? d } catch { return d } };
+const save = (k, v) => { try { localStorage.setItem('kara.' + k, JSON.stringify(v)) } catch {} };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mmss = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0') };
+const thumb = id => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+let toastT;
+function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 4000) }
+
+/* ---------- saved data ---------- */
+const set = Object.assign({ skip: 10, tail: 0, fade: 4, vol: 80, kara: true, key: '' }, load('set', {}));
+let queue = load('queue', []);      // {uid,id,title,ch,dur}
+let favs  = load('favs', []);
+const marks = load('marks', {});    // video id -> start second chosen by the user
+const cache = load('cache', {});    // search text -> {items,next}
+let cur = null, started = false;
+const last = load('cur', null);     // the song that was playing when the page closed
+if (last) { queue.unshift(last); save('cur', null) }
+const saveQ = () => save('queue', queue);
+let uidN = Date.now();
+const item = v => ({ uid: ++uidN, id: v.id, title: v.title, ch: v.ch || '', dur: v.dur || 0 });
+
+function startOf(s) {               // the user's own mark, else the general intro cut
+  const v = marks[s.id] ?? set.skip;
+  return s.dur ? Math.min(v, Math.floor(s.dur / 2)) : v;
+}
+
+/* ---------- two players: one on air, one standing by ---------- */
+const decks = [{ el: $('deckA'), host: 'pA' }, { el: $('deckB'), host: 'pB' }];
+// iPad/iPhone: pages cannot change volume there, and only a player the user has tapped may start by itself.
+// So one player is used for every song, with a short dip to black in place of the sound fade.
+const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (ios) { decks.length = 1; document.documentElement.classList.add('ios'); $('next').textContent = 'เพลงถัดไป' }
+let on = 0, ready = 0, phase = null;       // phase: null | {name:'wait'|'fade', since}
+const air = () => decks[on], stand = () => decks[ios ? 0 : 1 - on];
+
+window.onYouTubeIframeAPIReady = () => decks.forEach(d => {
+  d.p = new YT.Player(d.host, {
+    width: '100%', height: '100%',
+    playerVars: { autoplay: 0, controls: 1, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1, fs: 0, origin: location.origin },
+    events: {
+      onReady: () => { if (++ready === decks.length) { prepare(); draw() } },
+      onStateChange: e => stateChange(d, e.data),
+      onError: e => playerError(d, e.data)
+    }
+  });
+});
+const api = document.createElement('script');
+api.src = 'https://www.youtube.com/iframe_api';
+api.onerror = () => { $('idleText').textContent = 'ต่อ YouTube ไม่ได้ เช็กอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่' };
+document.head.append(api);
+
+const nextSong = () => queue.find(s => !s.bad);
+function prepare() {                        // buffer the next song on the idle player
+  if (ready < decks.length || phase) return;
+  if (ios && cur) return;                   // the only player is busy
+  const s = nextSong(), d = stand();
+  const want = s ? s.id + '@' + startOf(s) : '';
+  if (d.cued === want) return;
+  d.cued = want; d.song = s || null;
+  if (s) d.p.cueVideoById({ videoId: s.id, startSeconds: startOf(s) }); else d.p.stopVideo();
+}
+function goNext() {                         // begin moving to the next song
+  if (ready < decks.length || phase) return;
+  const s = nextSong();
+  if (!s) { if (cur) stopAll(); return }
+  if (ios) {                                // the first start must run inside the tap itself
+    if (cur) phase = { name: 'swap', since: performance.now() }; else swap();
+    return draw();
+  }
+  prepare();
+  queue = queue.filter(x => x !== s); saveQ();
+  const d = stand();
+  d.song = s;
+  d.p.setVolume(0); d.p.playVideo();
+  started = true;
+  phase = { name: 'wait', since: performance.now(), from: d.p.getCurrentTime?.() || 0 };
+  draw();
+}
+let tapT;
+function swap() {
+  const s = nextSong(), d = air();
+  phase = null;
+  if (!s) return stopAll();
+  const cued = !cur && d.cued === s.id + '@' + startOf(s);
+  queue = queue.filter(x => x !== s); saveQ();
+  d.song = cur = s; d.cued = null; save('cur', cur); started = true;
+  if (cued) d.p.playVideo(); else d.p.loadVideoById({ videoId: s.id, startSeconds: startOf(s) });
+  d.el.style.opacity = 1; d.el.classList.add('on'); $('idle').hidden = true;
+  clearTimeout(tapT);
+  tapT = setTimeout(() => { if (cur === s && ![1, 2, 3].includes(d.p.getPlayerState())) toast('แตะปุ่มเล่นในวิดีโอ 1 ครั้ง') }, 2500);
+  draw();
+}
+function reveal() {                         // the next player is really running: fade over
+  phase = { name: 'fade', since: performance.now() };
+  $('idle').hidden = true;
+}
+function finish() {                         // the next song is now the one on air
+  const old = air(), d = stand();
+  on = 1 - on; phase = null;
+  old.p.stopVideo(); old.cued = null; old.song = null;
+  old.el.style.opacity = 0; d.el.style.opacity = 1;
+  old.el.classList.remove('on'); d.el.classList.add('on');
+  d.p.setVolume(set.vol); d.cued = null;
+  cur = d.song; save('cur', cur);
+  $('idle').hidden = true;
+  prepare(); draw();
+}
+function stopAll() {
+  cur = null; phase = null; save('cur', null);
+  decks.forEach(d => { d.p?.stopVideo?.(); d.cued = null; d.el.style.opacity = 0; d.el.classList.remove('on') });
+  $('idle').hidden = false; prepare(); draw();
+}
+function stateChange(d, st) {
+  if (d.song && st === 1) fillInfo(d);
+  if (st === 5 && d.song) fillInfo(d);
+  if (d === air() && cur && st === 0 && !phase) goNext();
+  draw(false);
+}
+function fillInfo(d) {                      // songs added by link get their name and length here
+  const t = d.p.getVideoData?.()?.title, len = d.p.getDuration?.();
+  let ch = false;
+  if (t && d.song.link) { d.song.title = t; delete d.song.link; ch = true }
+  if (len > 0 && !d.song.dur) { d.song.dur = Math.round(len); ch = true }
+  if (ch) { saveQ(); if (d.song === cur) save('cur', cur); drawQueue(); drawNow() }
+}
+function playerError(d, code) {
+  const s = d.song; if (!s) return;
+  const why = code === 101 || code === 150 ? 'เจ้าของคลิปไม่ให้เล่นนอก YouTube' : code === 100 ? 'คลิปถูกลบหรือเป็นส่วนตัว' : 'เล่นไม่ได้ (รหัส ' + code + ')';
+  toast(`ข้าม “${s.title.slice(0, 40)}” ${why}`);
+  s.bad = why; d.cued = null; d.song = null;
+  if (d === air() && cur === s) { cur = null; save('cur', null); if (!phase) goNext(); if (!phase && !cur) stopAll() }
+  else if (phase) { phase = null; if (nextSong()) goNext(); else if (!cur || air().p.getPlayerState() !== 1) stopAll() }
+  else { saveQ(); prepare() }
+  draw();
+}
+
+function tick() {
+  if (ready < decks.length) return;
+  const a = air().p, now = performance.now();
+  if (phase?.name === 'swap') {
+    const p = Math.min(1, (now - phase.since) / 500);
+    air().el.style.opacity = 1 - p;
+    if (p >= 1) swap();
+  } else if (phase) {
+    const b = stand().p;
+    if (phase.name === 'wait') {
+      const running = b.getPlayerState() === 1 && b.getCurrentTime() > 0;
+      const quiet = !cur || a.getPlayerState() === 0;       // nothing left on air to protect
+      if (running) quiet ? finish() : reveal();
+      else if (quiet ? now - phase.since > 2500 : now - phase.since > 9000) finish();  // ad or slow net: show it
+    } else {
+      const p = set.fade > 0 ? Math.min(1, (now - phase.since) / (set.fade * 1000)) : 1;
+      a.setVolume(Math.round(set.vol * Math.cos(p * Math.PI / 2)));
+      b.setVolume(Math.round(set.vol * Math.sin(p * Math.PI / 2)));
+      stand().el.style.opacity = p; air().el.style.opacity = 1 - p;
+      if (p >= 1) finish();
+    }
+  } else if (cur && a.getPlayerState() === 1) {
+    const len = a.getDuration(), t = a.getCurrentTime();
+    // +0.8 s gives the next player time to start
+    if (len > 20 && t > 1 && len - set.tail - t <= (ios ? .7 : set.fade + .8) && (nextSong() || (set.tail > 0 && len - set.tail - t <= 0))) goNext();
+  }
+  drawTime();
+}
+setInterval(tick, 100);
+
+/* ---------- drawing ---------- */
+let seeking = false;
+function drawTime() {
+  const p = air().p;
+  const len = cur && p?.getDuration?.() || 0, t = cur && p?.getCurrentTime?.() || 0, r = len ? t / len : 0;
+  $('time').textContent = len ? mmss(t) + ' / ' + mmss(len) : '';
+  $('title').style.setProperty('--p', (r * 100).toFixed(1) + '%');
+  if (!seeking) $('seek').value = r * 1000;
+}
+function drawNow() {
+  const n = nextSong(), playing = cur && [1, 3].includes(air().p?.getPlayerState?.());
+  $('title').textContent = cur ? cur.title : 'ยังไม่มีเพลงเล่นอยู่';
+  $('title').title = cur ? cur.title : '';
+  $('play').textContent = cur && !playing ? 'เล่นต่อ' : 'พัก';
+  for (const b of ['play', 'mark', 'again', 'seek']) $(b).disabled = !cur;
+  $('next').disabled = !cur || !n || !!phase;
+  $('fsNext').disabled = $('next').disabled;
+  $('start').hidden = !n || ready < decks.length || !!phase;
+  $('idleText').textContent = n ? `พร้อมเล่น ${queue.filter(s => !s.bad).length} เพลง` : started ? 'หมดคิวแล้ว เพิ่มเพลงต่อได้เลย' : 'ค้นหาเพลงแล้วเพิ่มเข้าคิว';
+  $('nextbar').textContent = n ? 'เพลงต่อไป: ' + n.title : '';
+}
+let drag = null;                            // uid being dragged; the list is not rebuilt under the pointer
+function drawQueue() {
+  if (drag) return;
+  const ok = queue.filter(s => !s.bad), sum = ok.reduce((a, s) => a + Math.max(0, (s.dur || 240) - startOf(s)), 0);
+  $('count').textContent = queue.length ? `${queue.length} เพลง ราว ${Math.max(1, Math.round(sum / 60))} นาที` : '';
+  $('qempty').hidden = queue.length > 0;
+  $('queue').innerHTML = queue.map((s, i) => `<li draggable="true" data-u="${s.uid}" class="${s.bad ? 'bad' : ''}">
+   <span class="n">${i + 1}</span><img src="${thumb(esc(s.id))}" alt="" draggable="false">
+   <div><div class="t">${esc(s.title)}</div>${s.bad ? `<div class="s">${esc(s.bad)}</div>` :
+   `<div class="st">เริ่มที่ ${mmss(startOf(s))}<button data-a="less" aria-label="เริ่มเร็วขึ้น 5 วินาที">−5</button><button data-a="more" aria-label="เริ่มช้าลง 5 วินาที">+5</button></div>`}</div>
+   <div class="acts"><button data-a="top" ${i ? '' : 'disabled'} title="ให้เป็นเพลงถัดไป">ถัดไป</button><button data-a="up" ${i ? '' : 'disabled'} aria-label="เลื่อนขึ้น">↑</button><button data-a="down" ${i < queue.length - 1 ? '' : 'disabled'} aria-label="เลื่อนลง">↓</button><button data-a="del" aria-label="เอาออกจากคิว">✕</button></div></li>`).join('');
+}
+let list = [], tab = 'R', results = [], more = null, busy = false, note = '';
+function drawList() {
+  list = tab === 'R' ? results : favs;
+  $('tabR').setAttribute('aria-selected', tab === 'R'); $('tabF').setAttribute('aria-selected', tab === 'F');
+  $('results').innerHTML = list.map((v, i) => `<li data-i="${i}"><img src="${thumb(esc(v.id))}" alt="" loading="lazy">
+   <div><div class="t">${esc(v.title)}</div><div class="s">${esc(v.ch || '')}${v.dur ? ' · ' + mmss(v.dur) : ''}</div></div>
+   <div class="acts"><button class="main" data-a="add">เพิ่ม</button><button data-a="first" title="แทรกเป็นเพลงถัดไป">ถัดไป</button><button data-a="fav" title="เก็บไว้ใช้ครั้งหน้า">${favs.some(f => f.id === v.id) ? 'เก็บแล้ว' : 'เก็บ'}</button></div></li>`).join('');
+  $('rempty').textContent = busy && tab === 'R' ? 'กำลังค้นหา…' : list.length ? '' : tab === 'F' ? 'กด “เก็บ” ที่เพลงไหน เพลงนั้นจะมาอยู่ตรงนี้ เรียกใช้ได้โดยไม่ต้องค้นใหม่' : note || 'พิมพ์ชื่อเพลงแล้วกดค้นหา';
+  $('more').hidden = tab !== 'R' || !more || busy;
+}
+function draw(all = true) { drawNow(); if (all) drawQueue() }
+
+/* ---------- queue ---------- */
+function changed() { saveQ(); prepare(); draw() }
+function add(v, first) {
+  const s = item(v); if (v.link) s.link = true;
+  first ? queue.unshift(s) : queue.push(s);
+  changed(); toast(first ? 'เป็นเพลงถัดไปแล้ว' : `เพิ่มเป็นคิวที่ ${queue.length}`);
+  if (started && !cur && !phase) goNext();       // the queue had run out mid-session
+}
+$('queue').onclick = e => {
+  const a = e.target.closest('button')?.dataset.a; if (!a) return;
+  const i = queue.findIndex(s => s.uid == e.target.closest('li').dataset.u), s = queue[i]; if (!s) return;
+  if (a === 'del') queue.splice(i, 1);
+  if (a === 'top') queue.unshift(queue.splice(i, 1)[0]);
+  if (a === 'up') queue.splice(i - 1, 0, queue.splice(i, 1)[0]);
+  if (a === 'down') queue.splice(i + 1, 0, queue.splice(i, 1)[0]);
+  if (a === 'less' || a === 'more') { marks[s.id] = Math.max(0, startOf(s) + (a === 'more' ? 5 : -5)); save('marks', marks) }
+  changed();
+};
+$('queue').addEventListener('dragstart', e => { const li = e.target.closest('li'); if (!li) return; drag = li.dataset.u; li.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag) });
+$('queue').addEventListener('dragover', e => { if (!drag) return; e.preventDefault(); const li = e.target.closest('li'); document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); li?.classList.add('over') });
+$('queue').addEventListener('drop', e => {
+  if (!drag) return; e.preventDefault();
+  const to = e.target.closest('li')?.dataset.u, s = queue.find(x => x.uid == drag);
+  if (!s || to == s.uid) return;
+  const from = queue.indexOf(s); queue.splice(from, 1);
+  let i = to ? queue.findIndex(x => x.uid == to) : queue.length;
+  if (to && from <= i) i++;                      // dragging down lands after the target
+  queue.splice(i, 0, s); changed();               // the list itself is redrawn on dragend
+});
+$('queue').addEventListener('dragend', () => { drag = null; document.querySelectorAll('.over,.drag').forEach(x => x.classList.remove('over', 'drag')); drawQueue() });
+$('shuffle').onclick = () => { for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]] } changed() };
+let sure;
+$('clear').onclick = () => {
+  if (!queue.length) return;
+  clearTimeout(sure);
+  if ($('clear').dataset.sure) { queue = []; delete $('clear').dataset.sure; $('clear').textContent = 'ล้างคิว'; return changed() }
+  $('clear').dataset.sure = 1; $('clear').textContent = 'กดอีกครั้งเพื่อล้าง';
+  sure = setTimeout(() => { delete $('clear').dataset.sure; $('clear').textContent = 'ล้างคิว' }, 3000);
+};
+
+/* ---------- controls ---------- */
+const toggle = () => { if (!cur) return goNext(); if (phase?.name === 'fade') finish(); const p = air().p; [1, 3].includes(p.getPlayerState()) ? p.pauseVideo() : p.playVideo() };
+$('start').onclick = goNext; $('next').onclick = goNext; $('play').onclick = toggle;
+$('again').onclick = () => { air().p.seekTo(startOf(cur), true); air().p.playVideo() };
+$('mark').onclick = () => { marks[cur.id] = Math.floor(air().p.getCurrentTime()); save('marks', marks); toast(`ครั้งต่อไปเพลงนี้เริ่มที่ ${mmss(marks[cur.id])}`); prepare(); drawQueue() };
+$('seek').oninput = () => seeking = true;
+$('seek').onchange = () => { seeking = false; if (cur) air().p.seekTo($('seek').value / 1000 * air().p.getDuration(), true) };
+$('vol').value = set.vol;
+$('vol').oninput = () => { set.vol = +$('vol').value; save('set', set); if (!phase && cur) air().p.setVolume(set.vol) };
+const full = () => ios ? $('stage').classList.toggle('fs') : document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen();
+$('full').onclick = full; $('fsOff').onclick = full; $('fsNext').onclick = goNext;
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,button,a') || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'Space') { e.preventDefault(); toggle() }
+  if (e.code === 'KeyN' && !$('next').disabled) goNext();
+  if (e.code === 'KeyF') full();
+});
+for (const k of ['skip', 'tail', 'fade']) { $(k).value = set[k]; $(k).onchange = () => { const e = $(k); set[k] = Math.min(+e.max, Math.max(0, +e.value || 0)); e.value = set[k]; save('set', set); prepare(); drawQueue() } }
+$('kara').checked = set.kara; $('kara').onchange = () => { set.kara = $('kara').checked; save('set', set) };
+$('gear').onclick = () => $('setup').hidden = !$('setup').hidden;
+$('key').value = set.key; $('setup').hidden = !!set.key;
+$('saveKey').onclick = () => { set.key = $('key').value.trim(); save('set', set); if (set.key) { $('setup').hidden = true; toast('บันทึกคีย์แล้ว ลองค้นหาได้เลย'); $('q').focus() } };
+
+/* ---------- search (official YouTube Data API) ---------- */
+const plain = s => { const t = document.createElement('textarea'); t.innerHTML = s; return t.value };
+const secs = d => { const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || '') || []; return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) };
+async function yt(path, q) {
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}?` + new URLSearchParams({ ...q, key: set.key }));
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) return j;
+  const why = j.error?.errors?.[0]?.reason || '', msg = j.error?.message || '';
+  if (/quota|rateLimit/i.test(why)) throw Error('วันนี้ค้นหาครบโควตาแล้ว ใช้เพลงที่เก็บไว้ คำที่เคยค้น หรือวางลิงก์ YouTube แทนได้');
+  if (/API key/i.test(msg) || /keyInvalid/.test(why)) throw Error('API key ไม่ถูกต้อง กด “ตั้งค่า” เพื่อวางใหม่');
+  if (/accessNotConfigured|SERVICE_DISABLED/i.test(why + JSON.stringify(j))) throw Error('ยังไม่ได้กด Enable ที่ YouTube Data API v3 ถ้าเพิ่งกด รอสักครู่แล้วลองใหม่');
+  throw Error('ค้นหาไม่สำเร็จ: ' + (msg || r.status));
+}
+let ask = 0, term = '';
+async function search(text, page) {
+  const me = ++ask, k = text.toLowerCase();
+  tab = 'R'; note = '';
+  if (!page && cache[k] && Date.now() - cache[k].at < 7 * 864e5) { term = text; busy = false; results = cache[k].items; more = cache[k].next; return drawList() }
+  if (!set.key) { $('setup').hidden = false; $('key').focus(); note = 'ใส่ API key ก่อนถึงจะค้นหาได้ หรือวางลิงก์ YouTube ในช่องค้นหา'; return drawList() }
+  if (!page) { results = []; more = null }
+  term = text; busy = true; drawList();
+  try {
+    const j = await yt('search', { part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: 25, regionCode: 'TH', relevanceLanguage: 'th', q: text, ...(page ? { pageToken: page } : {}) });
+    const got = (j.items || []).filter(v => v.id?.videoId).map(v => ({ id: v.id.videoId, title: plain(v.snippet.title), ch: plain(v.snippet.channelTitle) }));
+    if (got.length) try {
+      const d = await yt('videos', { part: 'contentDetails', id: got.map(v => v.id).join(',') });
+      const len = Object.fromEntries(d.items.map(v => [v.id, secs(v.contentDetails.duration)]));
+      got.forEach(v => v.dur = len[v.id] || 0);
+    } catch {}
+    if (me !== ask) return;
+    const have = new Set(page ? results.map(v => v.id) : []);
+    results = (page ? results : []).concat(got.filter(v => !have.has(v.id))); more = j.nextPageToken || null;
+    if (!results.length) note = 'ไม่พบเพลงนี้ ลองสะกดแบบอื่นหรือใส่ชื่อศิลปิน';
+    cache[k] = { at: Date.now(), items: results, next: more };
+    Object.keys(cache).sort((a, b) => cache[b].at - cache[a].at).slice(80).forEach(x => delete cache[x]);
+    save('cache', cache);
+  } catch (e) { if (me !== ask) return; note = e instanceof TypeError ? 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง' : e.message; if (results.length) toast(note) }
+  busy = false; drawList();
+}
+const linkId = s => (/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([\w-]{11})(?![\w-])/.exec(s) || [])[1];
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const s = $('q').value.trim(); if (!s) return;
+  if (/^https?:\/\/|youtu\.?be/i.test(s) && linkId(s)) {
+    const v = { id: linkId(s), title: 'เพลงจากลิงก์', link: true }; $('q').value = '';
+    try { const j = await (await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v.id))).json(); if (j.title) { v.title = j.title; v.ch = j.author_name; delete v.link } } catch {}
+    return add(v);
+  }
+  search(set.kara && !/คาราโอเกะ|karaoke/i.test(s) ? s + ' คาราโอเกะ' : s);
+  $('q').select();
+};
+$('more').onclick = () => search(term, more);
+$('results').onclick = e => {
+  const a = e.target.closest('button')?.dataset.a, v = list[e.target.closest('li')?.dataset.i]; if (!a || !v) return;
+  if (a === 'add') add(v);
+  if (a === 'first') add(v, true);
+  if (a === 'fav') { const i = favs.findIndex(f => f.id === v.id); i < 0 ? favs.unshift({ id: v.id, title: v.title, ch: v.ch, dur: v.dur }) : favs.splice(i, 1); save('favs', favs); drawList() }
+};
+$('tabR').onclick = () => { tab = 'R'; drawList() }; $('tabF').onclick = () => { tab = 'F'; drawList() };
+draw(); drawList();
+</script>
+</body>
+</html>
