@@ -162,7 +162,7 @@ function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clear
 
 /* ---------- saved data ---------- */
 const set = Object.assign({ skip: 10, tail: 0, fade: 4, vol: 80, kara: true, key: '' }, load('set', {}));
-let queue = load('queue', []);      // {uid,id,title,ch,dur}
+let queue = load('queue', []).map(s => { delete s.bad; return s });      // {uid,id,title,ch,dur}
 let favs  = load('favs', []);
 const marks = load('marks', {});    // video id -> start second chosen by the user
 const cache = load('cache', {});    // search text -> {items,next}
@@ -221,11 +221,11 @@ function goNext() {                         // begin moving to the next song
     if (cur) phase = { name: 'swap', since: performance.now() }; else swap();
     return draw();
   }
-  prepare();
   queue = queue.filter(x => x !== s); saveQ();
   const d = stand();
-  d.song = s;
-  d.p.setVolume(0); d.p.playVideo();
+  d.p.setVolume(0);
+  if (d.cued === s.id + '@' + startOf(s)) d.p.playVideo(); else d.p.loadVideoById({ videoId: s.id, startSeconds: startOf(s) });
+  d.song = s; d.cued = null;
   started = true;
   phase = { name: 'wait', since: performance.now(), from: d.p.getCurrentTime?.() || 0 };
   draw();
@@ -279,9 +279,10 @@ function fillInfo(d) {                      // songs added by link get their nam
 }
 function playerError(d, code) {
   const s = d.song; if (!s) return;
-  const why = code === 101 || code === 150 ? 'เจ้าของคลิปไม่ให้เล่นนอก YouTube' : code === 100 ? 'คลิปถูกลบหรือเป็นส่วนตัว' : 'เล่นไม่ได้ (รหัส ' + code + ')';
+  const why = code === 101 || code === 150 ? 'YouTube ไม่ให้เล่นคลิปนี้นอกเว็บ YouTube' : code === 100 ? 'คลิปถูกลบหรือเป็นส่วนตัว' : 'เล่นไม่ได้ (รหัส ' + code + ')';
   toast(`ข้าม “${s.title.slice(0, 40)}” ${why}`);
   s.bad = why; d.cued = null; d.song = null;
+  if (!queue.includes(s)) { queue.push(s); saveQ() }      // keep it, marked, so that it can be tried again
   if (d === air() && cur === s) { cur = null; save('cur', null); if (!phase) goNext(); if (!phase && !cur) stopAll() }
   else if (phase) { phase = null; if (nextSong()) goNext(); else if (!cur || air().p.getPlayerState() !== 1) stopAll() }
   else { saveQ(); prepare() }
@@ -317,6 +318,13 @@ function tick() {
   drawTime();
 }
 setInterval(tick, 100);
+setInterval(() => {                         // a play command sent while a video is still loading can get lost: repeat it
+  if (ready < decks.length) return;
+  const d = phase?.name === 'wait' ? stand() : cur && !phase ? air() : null;
+  if (!d || !d.song) return;
+  if (d.p.getPlayerState() !== 5) { if (d.p.getPlayerState() === 1) d.tries = 0; return }
+  if ((d.tries = (d.tries || 0) + 1) <= 6) d.p.playVideo();
+}, 1000);
 
 /* ---------- drawing ---------- */
 let seeking = false;
@@ -347,7 +355,7 @@ function drawQueue() {
   $('qempty').hidden = queue.length > 0;
   $('queue').innerHTML = queue.map((s, i) => `<li draggable="true" data-u="${s.uid}" class="${s.bad ? 'bad' : ''}">
    <span class="n">${i + 1}</span><img src="${thumb(esc(s.id))}" alt="" draggable="false">
-   <div><div class="t">${esc(s.title)}</div>${s.bad ? `<div class="s">${esc(s.bad)}</div>` :
+   <div><div class="t">${esc(s.title)}</div>${s.bad ? `<div class="st">${esc(s.bad)} <button data-a="retry">ลองใหม่</button></div>` :
    `<div class="st">เริ่มที่ ${mmss(startOf(s))}<button data-a="less" aria-label="เริ่มเร็วขึ้น 5 วินาที">−5</button><button data-a="more" aria-label="เริ่มช้าลง 5 วินาที">+5</button></div>`}</div>
    <div class="acts"><button data-a="top" ${i ? '' : 'disabled'} title="ให้เป็นเพลงถัดไป">ถัดไป</button><button data-a="up" ${i ? '' : 'disabled'} aria-label="เลื่อนขึ้น">↑</button><button data-a="down" ${i < queue.length - 1 ? '' : 'disabled'} aria-label="เลื่อนลง">↓</button><button data-a="del" aria-label="เอาออกจากคิว">✕</button></div></li>`).join('');
 }
@@ -375,6 +383,7 @@ $('queue').onclick = e => {
   const a = e.target.closest('button')?.dataset.a; if (!a) return;
   const i = queue.findIndex(s => s.uid == e.target.closest('li').dataset.u), s = queue[i]; if (!s) return;
   if (a === 'del') queue.splice(i, 1);
+  if (a === 'retry') delete s.bad;
   if (a === 'top') queue.unshift(queue.splice(i, 1)[0]);
   if (a === 'up') queue.splice(i - 1, 0, queue.splice(i, 1)[0]);
   if (a === 'down') queue.splice(i + 1, 0, queue.splice(i, 1)[0]);
